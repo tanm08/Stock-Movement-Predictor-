@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}{{ ticker }} — Stock Movement Predictor{% endblock %}
+
+{% block content %}
+
+<div class="breadcrumb">
+    <a href="{{ url_for('index') }}">&larr; Watchlist</a>
+</div>
+
+<section class="panel">
+    <div class="panel-header">
+        <h1>{{ ticker }}</h1>
+        <span class="timestamp" id="status-message">{{ status.message }}</span>
+    </div>
+
+    <div class="stepper" id="stepper">
+        {% for stage in stages %}
+        {% set state = 'done' if stage in status.completed_stages else ('active' if status.stage == stage else ('error' if status.stage == 'error' and status.stage == stage else 'pending')) %}
+        <div class="step step-{{ state }}" data-stage="{{ stage }}">
+            <div class="step-dot"></div>
+            <div class="step-label">
+                <span class="step-index">0{{ loop.index }}</span>
+                <span class="step-name">{{ stage }}</span>
+            </div>
+        </div>
+        {% if not loop.last %}<div class="step-connector"></div>{% endif %}
+        {% endfor %}
+    </div>
+
+    {% if status.error %}
+    <div class="error-box">
+        <strong>Error:</strong> {{ status.error }}
+    </div>
+    {% endif %}
+
+    <form action="{{ url_for('run_pipeline') }}" method="post" class="run-form">
+        <input type="hidden" name="ticker" value="{{ ticker }}">
+        <div class="field">
+            <label for="start_date">Start date</label>
+            <input type="text" id="start_date" name="start_date" value="2015-01-01" {{ 'disabled' if status.running }}>
+        </div>
+        <div class="field">
+            <label for="end_date">End date</label>
+            <input type="text" id="end_date" name="end_date" value="2025-01-01" {{ 'disabled' if status.running }}>
+        </div>
+        <button type="submit" class="btn-run" {{ 'disabled' if status.running }}>
+            {{ "Running…" if status.running else "Re-run pipeline" }}
+        </button>
+        {% if model_report %}
+        <a href="{{ url_for('predict', ticker=ticker) }}" class="btn-secondary">View prediction &rarr;</a>
+        {% endif %}
+    </form>
+</section>
+
+<div class="grid-2">
+
+    <section class="panel">
+        <div class="panel-header">
+            <h2>Model comparison</h2>
+            {% if best_model_name %}<span class="badge badge-blue">Best: {{ best_model_name }}</span>{% endif %}
+        </div>
+
+        {% if model_report %}
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Model</th>
+                    <th>Accuracy</th>
+                    <th>Precision</th>
+                    <th>Recall</th>
+                    <th>F1</th>
+                    <th>ROC-AUC</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for name, m in model_report.items() %}
+                <tr class="{{ 'row-best' if name == best_model_name else '' }} {{ 'row-baseline' if name == 'Baseline (Majority Class)' else '' }}">
+                    <td>{{ name }}</td>
+                    <td>{{ m['Accuracy'] if m['Accuracy'] is not none else '—' }}</td>
+                    <td>{{ m['Precision'] if m['Precision'] is not none else '—' }}</td>
+                    <td>{{ m['Recall'] if m['Recall'] is not none else '—' }}</td>
+                    <td>{{ m['F1 Score'] if m['F1 Score'] is not none else '—' }}</td>
+                    <td>{{ m['ROC-AUC'] if m['ROC-AUC'] is not none else '—' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p class="hint">Baseline row always predicts the majority class — any model not clearing it isn't adding value.</p>
+        {% else %}
+        <p class="empty-state">No results yet. Run the pipeline to train and compare models.</p>
+        {% endif %}
+    </section>
+
+    <section class="panel">
+        <div class="panel-header">
+            <h2>Backtest</h2>
+            {% if backtest_report %}
+            <span class="badge {{ 'badge-green' if backtest_report['Beats_Buy_and_Hold'] else 'badge-red' }}">
+                {{ "Beats buy & hold" if backtest_report['Beats_Buy_and_Hold'] else "Below buy & hold" }}
+            </span>
+            {% endif %}
+        </div>
+
+        {% if backtest_report %}
+        <div class="stat-grid">
+            <div class="stat">
+                <span class="stat-label">Strategy return</span>
+                <span class="stat-value {{ 'pos' if backtest_report['Strategy']['Total_Return_Pct'] >= 0 else 'neg' }}">
+                    {{ backtest_report['Strategy']['Total_Return_Pct'] }}%
+                </span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">Buy &amp; hold return</span>
+                <span class="stat-value {{ 'pos' if backtest_report['Buy_and_Hold']['Total_Return_Pct'] >= 0 else 'neg' }}">
+                    {{ backtest_report['Buy_and_Hold']['Total_Return_Pct'] }}%
+                </span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">Sharpe (strategy)</span>
+                <span class="stat-value">{{ backtest_report['Strategy']['Sharpe_Ratio'] }}</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">Max drawdown</span>
+                <span class="stat-value neg">{{ backtest_report['Strategy']['Max_Drawdown_Pct'] }}%</span>
+            </div>
+        </div>
+
+        {% if has_equity_curve %}
+        <img class="equity-curve" src="{{ url_for('serve_artifact', ticker=ticker, filename='backtest_equity_curve.png') }}" alt="Equity curve">
+        {% endif %}
+        <p class="hint">Small test-period sample — treat outperformance as directional evidence, not proof of edge.</p>
+        {% else %}
+        <p class="empty-state">No backtest yet. Run the pipeline to simulate strategy vs buy-and-hold.</p>
+        {% endif %}
+    </section>
+
+</div>
+
+<script>
+function statusToClass(stageName, data) {
+    if (data.completed_stages.includes(stageName)) return 'done';
+    if (data.stage === stageName && data.stage !== 'error') return 'active';
+    if (data.stage === 'error' && data.stage === stageName) return 'error';
+    return 'pending';
+}
+
+function poll() {
+    fetch("/api/status/{{ ticker }}")
+        .then(r => r.json())
+        .then(data => {
+            document.getElementById('status-message').textContent = data.message;
+            document.querySelectorAll('.step').forEach(el => {
+                const stageName = el.getAttribute('data-stage');
+                el.className = 'step step-' + statusToClass(stageName, data);
+            });
+            if (data.running) {
+                setTimeout(poll, 2000);
+            } else if (data.stage === 'done' || data.stage === 'error') {
+                setTimeout(() => window.location.reload(), 1500);
+            }
+        });
+}
+{% if status.running %}
+setTimeout(poll, 2000);
+{% endif %}
+</script>
+
+{% endblock %}

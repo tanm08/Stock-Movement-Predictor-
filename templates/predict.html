@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Predict {{ ticker }} — Stock Movement Predictor{% endblock %}
+
+{% block content %}
+
+<div class="breadcrumb">
+    <a href="{{ url_for('stock_detail', ticker=ticker) }}">&larr; {{ ticker }}</a>
+</div>
+
+<section class="panel panel-narrow">
+    <div class="panel-header">
+        <h1>{{ ticker }} — next-day direction</h1>
+        {% if last_date %}<span class="timestamp">Based on data through {{ last_date }}</span>{% endif %}
+    </div>
+
+    {% if error %}
+    <p class="empty-state">{{ error }}</p>
+    {% else %}
+    <div class="predict-result">
+        <div class="predict-signal {{ 'up' if prediction == 1 else 'down' }}">
+            {% if prediction == 1 %}
+                &#9650; UP
+            {% else %}
+                &#9660; DOWN
+            {% endif %}
+        </div>
+        {% if probability is not none %}
+        <div class="predict-prob">
+            Model confidence: <strong>{{ (probability * 100) | round(1) }}%</strong> probability of an up move
+        </div>
+        {% endif %}
+    </div>
+    <p class="hint">
+        This is a directional signal from a model with near-baseline accuracy on held-out data —
+        treat it as a demonstration of the pipeline, not a trading recommendation.
+    </p>
+    {% endif %}
+</section>
+
+{% endblock %}

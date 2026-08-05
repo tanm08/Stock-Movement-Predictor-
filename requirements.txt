@@ -1,0 +1,11 @@
+pandas
+numpy
+scikit-learn
+yfinance
+ta
+xgboost
+matplotlib
+flask
+gunicorn
+
+# -e .

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}Stock Movement Predictor{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="topbar">
+    <div class="topbar-inner">
+        <a href="{{ url_for('index') }}" class="brand">
+            <span class="brand-mark">&#9650;</span>
+            <span class="brand-text">stock<span class="brand-accent">.predictor</span></span>
+        </a>
+        <nav class="topnav">
+            <a href="{{ url_for('index') }}" class="{{ 'active' if request.path == '/' else '' }}">Watchlist</a>
+        </nav>
+    </div>
+</header>
+<main class="page">
+{% block content %}{% endblock %}
+</main>
+<footer class="footer">
+    <span>Educational project &mdash; not financial advice. Predictions are model outputs, not investment recommendations.</span>
+</footer>
+</body>
+</html>
