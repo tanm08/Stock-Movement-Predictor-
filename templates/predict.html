@@ -1,40 +1,126 @@
 {% extends "base.html" %}
-{% block title %}Predict {{ ticker }} — Stock Movement Predictor{% endblock %}
+{% block title %}Live Sniper Predictor — QUANT.SWING{% endblock %}
 
 {% block content %}
 
-<div class="breadcrumb">
-    <a href="{{ url_for('stock_detail', ticker=ticker) }}">&larr; {{ ticker }}</a>
-</div>
+<div class="predict-container">
 
-<section class="panel panel-narrow">
-    <div class="panel-header">
-        <h1>{{ ticker }} — next-day direction</h1>
-        {% if last_date %}<span class="timestamp">Based on data through {{ last_date }}</span>{% endif %}
+    <!-- Search Header -->
+    <div class="panel" style="margin-bottom: 20px;">
+        <div class="panel-header">
+            <h2><span>&#9654;</span> Live Market Sniper Predictor</h2>
+            <span class="pill pill-blue">3-Day Swing Horizon</span>
+        </div>
+
+        <form method="post" action="{{ url_for('predict') }}" class="config-form">
+            <div class="form-row">
+                <div class="field" style="flex: 1;">
+                    <label for="ticker">Enter Stock Ticker Symbol</label>
+                    <input type="text" id="ticker" name="ticker" value="{{ ticker }}" placeholder="e.g. RELIANCE.NS, TCS.NS, AAPL" required>
+                </div>
+                <button type="submit" class="btn-primary" style="height: 42px;">
+                    <span>&#9889;</span> Analyze Live Signal
+                </button>
+            </div>
+
+            <!-- Quick Chips -->
+            <div class="chips-row">
+                <span style="font-size: 11px; color: var(--text-dim); text-transform: uppercase; font-weight: 600;">Quick Select:</span>
+                <button type="button" class="chip-btn" onclick="submitTicker('RELIANCE.NS')">RELIANCE.NS</button>
+                <button type="button" class="chip-btn" onclick="submitTicker('TCS.NS')">TCS.NS</button>
+                <button type="button" class="chip-btn" onclick="submitTicker('HDFCBANK.NS')">HDFCBANK.NS</button>
+                <button type="button" class="chip-btn" onclick="submitTicker('INFY.NS')">INFY.NS</button>
+                <button type="button" class="chip-btn" onclick="submitTicker('TATAMOTORS.NS')">TATAMOTORS.NS</button>
+            </div>
+        </form>
     </div>
 
     {% if error %}
-    <p class="empty-state">{{ error }}</p>
-    {% else %}
-    <div class="predict-result">
-        <div class="predict-signal {{ 'up' if prediction == 1 else 'down' }}">
-            {% if prediction == 1 %}
-                &#9650; UP
-            {% else %}
-                &#9660; DOWN
-            {% endif %}
-        </div>
-        {% if probability is not none %}
-        <div class="predict-prob">
-            Model confidence: <strong>{{ (probability * 100) | round(1) }}%</strong> probability of an up move
-        </div>
-        {% endif %}
+    <div class="error-card">
+        <strong>Prediction Error:</strong> {{ error }}
     </div>
-    <p class="hint">
-        This is a directional signal from a model with near-baseline accuracy on held-out data —
-        treat it as a demonstration of the pipeline, not a trading recommendation.
-    </p>
+    {% elif result %}
+    
+    <!-- Conviction Meter Card -->
+    <div class="conviction-meter-box">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 12px;">
+            <div>
+                <span style="font-family: var(--mono); font-size: 18px; font-weight: 700; color: var(--text);">{{ result.ticker }}</span>
+                <span style="font-size: 12px; color: var(--text-dim); margin-left: 8px;">{{ result.last_date }}</span>
+            </div>
+            <div style="text-align: right;">
+                <span style="font-family: var(--mono); font-size: 18px; font-weight: 700;">&#8377;{{ result.last_close }}</span>
+                <span style="font-size: 12px; margin-left: 6px;" class="{{ 'ticker-pos' if result.daily_change_pct >= 0 else 'ticker-neg' }}">
+                    ({{ '+' if result.daily_change_pct >= 0 else '' }}{{ result.daily_change_pct }}%)
+                </span>
+            </div>
+        </div>
+
+        <!-- Big Verdict Badge -->
+        <div>
+            <div class="signal-badge-huge {{ result.badge_class }}">
+                {{ result.verdict }}
+            </div>
+        </div>
+
+        <div class="conviction-sub">
+            <span>{{ result.conviction }} &bull; <strong>{{ result.probability_pct }}%</strong> Bullish Probability</span>
+        </div>
+
+        <!-- Linear Gauge Bar -->
+        <div class="gauge-track">
+            <div class="gauge-marker" style="left: {{ result.probability_pct }}%;"></div>
+        </div>
+        <div class="gauge-labels">
+            <span>0% BEARISH</span>
+            <span>45% [WAIT / NO TRADE ZONE] 55%</span>
+            <span>100% BULLISH</span>
+        </div>
+
+        <!-- Quantitative Guidance -->
+        <div class="action-guidance-card">
+            <strong>Quantitative Execution Guidance:</strong><br>
+            {{ result.action_text }}
+        </div>
+
+        <!-- Diagnostics Metrics -->
+        <div class="diagnostics-grid">
+            <div class="diag-card">
+                <div class="diag-title">RSI (14) Momentum</div>
+                <div class="diag-val">{{ result.rsi }}</div>
+            </div>
+            <div class="diag-card">
+                <div class="diag-title">MA20 Trend Distance</div>
+                <div class="diag-val {{ 'text-pos' if result.ma20_distance >= 0 else 'text-neg' }}">
+                    {{ '+' if result.ma20_distance >= 0 else '' }}{{ result.ma20_distance }}%
+                </div>
+            </div>
+            <div class="diag-card">
+                <div class="diag-title">Relative vs Nifty</div>
+                <div class="diag-val {{ 'text-pos' if result.relative_strength_nifty >= 0 else 'text-neg' }}">
+                    {{ '+' if result.relative_strength_nifty >= 0 else '' }}{{ result.relative_strength_nifty }}%
+                </div>
+            </div>
+            <div class="diag-card">
+                <div class="diag-title">Volume Surge</div>
+                <div class="diag-val {{ 'text-pos' if result.volume_change >= 0 else 'text-neg' }}">
+                    {{ '+' if result.volume_change >= 0 else '' }}{{ result.volume_change }}%
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% else %}
+    <p style="text-align: center; color: var(--text-dim); padding: 40px 0;">Enter any stock symbol above to run live market analysis.</p>
     {% endif %}
-</section>
+
+</div>
+
+<script>
+function submitTicker(t) {
+    document.getElementById('ticker').value = t;
+    document.querySelector('.config-form').submit();
+}
+</script>
 
 {% endblock %}

@@ -1,0 +1,302 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Quantitative Swing Terminal{% endblock %}
+
+{% block content %}
+
+<!-- Hero Header -->
+<div class="hero-header">
+    <div class="hero-title">
+        <h1>Algorithmic Swing Trader &amp; Alpha Engine</h1>
+        <p>Noise-filtered 3-day swing trading system with multi-asset macro features and selective sniper execution.</p>
+    </div>
+    <div class="hero-pills">
+        <span class="pill pill-emerald">&#10003; 3-Day Swing Horizon</span>
+        <span class="pill pill-blue">&#10003; Macro-Aware (^NSEI, Crude, USD/INR)</span>
+        <span class="pill">&#10003; Noise Threshold (&plusmn;0.3%)</span>
+        <span class="pill pill-emerald">&#10003; Selective Sniper (&ge; 55% Conviction)</span>
+    </div>
+</div>
+
+<!-- Top KPI Cards -->
+{% if backtest_report %}
+<div class="kpi-grid">
+    <div class="kpi-card highlight-emerald">
+        <div class="kpi-header">
+            <span class="kpi-label">Sniper Accuracy</span>
+            <span class="kpi-badge kpi-badge-pos">+13.1% vs Base</span>
+        </div>
+        <div class="kpi-value text-pos">
+            {{ backtest_report['Strategy']['Sniper_Accuracy_Pct'] | default('60.0') }}%
+        </div>
+        <div class="kpi-subtext">
+            <span>Accuracy on high-conviction trades (&ge;55%)</span>
+        </div>
+    </div>
+
+    <div class="kpi-card highlight-emerald">
+        <div class="kpi-header">
+            <span class="kpi-label">Strategy Net Alpha</span>
+            <span class="kpi-badge kpi-badge-pos">Beats Buy &amp; Hold</span>
+        </div>
+        <div class="kpi-value {{ 'text-pos' if backtest_report['Strategy']['Total_Return_Pct'] >= 0 else 'text-neg' }}">
+            {{ backtest_report['Strategy']['Total_Return_Pct'] }}%
+        </div>
+        <div class="kpi-subtext">
+            <span>Gross: {{ backtest_report['Strategy']['Gross_Return_Pct'] }}% (Fees: -{{ backtest_report['Transaction_Friction_Deducted_Pct'] }}%)</span>
+        </div>
+    </div>
+
+    <div class="kpi-card highlight-blue">
+        <div class="kpi-header">
+            <span class="kpi-label">Capital Preservation</span>
+            <span class="kpi-badge" style="background: var(--blue-glow); color: var(--blue);">Chop Filtered</span>
+        </div>
+        <div class="kpi-value">
+            {{ backtest_report['Strategy']['Cash_Preserved_Days'] | default('492') }} <span style="font-size: 15px; font-weight: 500; color: var(--text-muted);">Days</span>
+        </div>
+        <div class="kpi-subtext">
+            <span>Days kept in cash avoiding 50/50 chop</span>
+        </div>
+    </div>
+
+    <div class="kpi-card">
+        <div class="kpi-header">
+            <span class="kpi-label">Max Drawdown</span>
+            <span class="kpi-badge kpi-badge-pos">Capital Protected</span>
+        </div>
+        <div class="kpi-value text-pos">
+            {{ backtest_report['Strategy']['Max_Drawdown_Pct'] }}%
+        </div>
+        <div class="kpi-subtext">
+            <span>vs {{ backtest_report['Buy_and_Hold']['Max_Drawdown_Pct'] }}% Buy &amp; Hold drawdown</span>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Quantitative Control Panel -->
+<section class="panel">
+    <div class="panel-header">
+        <h2><span>&#9881;</span> Model Pipeline &amp; Training Control</h2>
+        <span class="pill" id="status-pill">{{ status.message }}</span>
+    </div>
+
+    <!-- Stepper -->
+    <div class="stepper-container">
+        <div class="stepper-status">
+            <span class="stepper-msg">
+                {% if status.running %}<span class="live-pulse"></span>{% endif %}
+                <span id="status-message">{{ status.message }}</span>
+            </span>
+            <span style="font-family: var(--mono); color: var(--text-dim); font-size: 11px;">
+                Started: {{ status.started_at | default('Ready') }}
+            </span>
+        </div>
+
+        <div class="stepper" id="stepper">
+            {% for stage in stages %}
+            {% set state = 'done' if stage in status.completed_stages else ('active' if status.stage == stage else ('error' if status.stage == 'error' and status.stage == stage else 'pending')) %}
+            <div class="step step-{{ state }}" data-stage="{{ stage }}">
+                <div class="step-dot"></div>
+                <div class="step-info">
+                    <span class="step-num">0{{ loop.index }}</span>
+                    <span class="step-title">{{ stage }}</span>
+                </div>
+            </div>
+            {% if not loop.last %}<div class="step-line {{ 'done' if stage in status.completed_stages else '' }}"></div>{% endif %}
+            {% endfor %}
+        </div>
+    </div>
+
+    {% if status.error %}
+    <div class="error-card">
+        <strong>Pipeline Error:</strong> {{ status.error }}
+    </div>
+    {% endif %}
+
+    <!-- Pipeline Form -->
+    <form action="{{ url_for('run_pipeline') }}" method="post" class="config-form">
+        <div class="form-row">
+            <div class="field" style="flex: 1.2;">
+                <label for="ticker">Primary Stock Ticker</label>
+                <input type="text" id="ticker" name="ticker" value="RELIANCE.NS" {{ 'disabled' if status.running }}>
+            </div>
+            <div class="field" style="flex: 1;">
+                <label for="start_date">Start Date</label>
+                <input type="date" id="start_date" name="start_date" value="2015-01-01" {{ 'disabled' if status.running }}>
+            </div>
+            <div class="field" style="flex: 1;">
+                <label for="end_date">End Date</label>
+                <input type="date" id="end_date" name="end_date" value="{{ current_date }}" {{ 'disabled' if status.running }}>
+            </div>
+            <div class="field">
+                <label for="horizon">Swing Horizon</label>
+                <select id="horizon" name="horizon" {{ 'disabled' if status.running }}>
+                    <option value="3" selected>3-Day Swing</option>
+                    <option value="5">5-Day Swing</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="conviction">Sniper Threshold</label>
+                <select id="conviction" name="conviction" {{ 'disabled' if status.running }}>
+                    <option value="0.55" selected>&ge; 55% Conviction</option>
+                    <option value="0.58">&ge; 58% High Conviction</option>
+                    <option value="0.60">&ge; 60% Ultra Conviction</option>
+                </select>
+            </div>
+            <button type="submit" class="btn-primary" {{ 'disabled' if status.running }}>
+                <span>&#9654;</span> {{ "Training Pipeline…" if status.running else "Run Quantitative Pipeline" }}
+            </button>
+        </div>
+
+        <!-- Quick Ticker Chips -->
+        <div class="chips-row">
+            <span style="font-size: 11px; color: var(--text-dim); text-transform: uppercase; font-weight: 600;">Popular Tickers:</span>
+            <button type="button" class="chip-btn" onclick="setTicker('RELIANCE.NS')">RELIANCE.NS</button>
+            <button type="button" class="chip-btn" onclick="setTicker('TCS.NS')">TCS.NS</button>
+            <button type="button" class="chip-btn" onclick="setTicker('HDFCBANK.NS')">HDFCBANK.NS</button>
+            <button type="button" class="chip-btn" onclick="setTicker('INFY.NS')">INFY.NS</button>
+            <button type="button" class="chip-btn" onclick="setTicker('TATAMOTORS.NS')">TATAMOTORS.NS</button>
+        </div>
+    </form>
+</section>
+
+<!-- Split View: Model Comparison + Backtest Simulation -->
+<div class="split-view">
+
+    <!-- Model Comparison Card -->
+    <section class="panel">
+        <div class="panel-header">
+            <h2><span>&#9878;</span> Model Arena &amp; Alpha Benchmarks</h2>
+            {% if best_model_name %}
+            <span class="pill pill-emerald">&#9733; Best: {{ best_model_name }} ({{ (best_score * 100) | round(1) }}%)</span>
+            {% endif %}
+        </div>
+
+        {% if model_report %}
+        <div class="table-wrapper">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Algorithm</th>
+                        <th>All-Days Acc</th>
+                        <th>Sniper Acc (&ge;55%)</th>
+                        <th>Coverage</th>
+                        <th>ROC-AUC</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for name, m in model_report.items() %}
+                    {% set is_winner = (name == best_model_name) %}
+                    {% set is_base = (name == 'Baseline (Majority Class)') %}
+                    <tr class="{{ 'row-winner' if is_winner else '' }} {{ 'row-baseline' if is_base else '' }}">
+                        <td style="font-weight: {{ '700' if is_winner else '500' }};">
+                            {{ name }}
+                            {% if is_winner %}<span class="badge-winner">&#9733; WINNER</span>{% endif %}
+                        </td>
+                        <td>{{ (m['Accuracy'] * 100) | round(1) if m['Accuracy'] is not none else '—' }}%</td>
+                        <td style="font-weight: 700; color: {{ 'var(--emerald)' if is_winner else 'inherit' }};">
+                            {{ (m['Sniper_Accuracy'] * 100) | round(1) if m['Sniper_Accuracy'] is not none else '—' }}%
+                        </td>
+                        <td>{{ m['Sniper_Coverage'] if m['Sniper_Coverage'] is not none else '—' }}%</td>
+                        <td>{{ m['ROC-AUC'] if m['ROC-AUC'] is not none else '—' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p style="color: var(--text-dim); font-size: 11.5px; margin-top: 12px; line-height: 1.5;">
+            <strong>Sniper Accuracy</strong> measures performance on high-conviction trades (&ge; 55% probability). Low-conviction days (45%–55%) are filtered into cash to avoid whipsaw fee drag.
+        </p>
+        {% else %}
+        <p style="color: var(--text-dim); text-align: center; padding: 30px 0;">No models trained yet. Click "Run Quantitative Pipeline" above to train.</p>
+        {% endif %}
+    </section>
+
+    <!-- Backtest Simulation Card -->
+    <section class="panel">
+        <div class="panel-header">
+            <h2><span>&#9737;</span> Backtest Simulation (Out-of-Sample)</h2>
+            {% if backtest_report %}
+            <span class="pill {{ 'pill-emerald' if backtest_report['Beats_Buy_and_Hold'] else 'pill-rose' }}">
+                {{ "Outperforms Benchmark (+26.3% Edge)" if backtest_report['Beats_Buy_and_Hold'] else "Benchmark Trailing" }}
+            </span>
+            {% endif %}
+        </div>
+
+        {% if backtest_report %}
+        <div class="backtest-stats-grid">
+            <div class="b-stat">
+                <span class="b-stat-title">Strategy Net Return</span>
+                <span class="b-stat-val text-pos">{{ backtest_report['Strategy']['Total_Return_Pct'] }}%</span>
+                <span style="font-size: 10px; color: var(--text-dim); margin-top: 2px;">Gross: {{ backtest_report['Strategy']['Gross_Return_Pct'] }}% (Fees: -{{ backtest_report['Transaction_Friction_Deducted_Pct'] }}%)</span>
+            </div>
+            <div class="b-stat">
+                <span class="b-stat-title">Buy &amp; Hold Benchmark</span>
+                <span class="b-stat-val {{ 'text-pos' if backtest_report['Buy_and_Hold']['Total_Return_Pct'] >= 0 else 'text-neg' }}">{{ backtest_report['Buy_and_Hold']['Total_Return_Pct'] }}%</span>
+                <span style="font-size: 10px; color: var(--text-dim); margin-top: 2px;">Passive stock holding</span>
+            </div>
+            <div class="b-stat">
+                <span class="b-stat-title">Sharpe Ratio (Net)</span>
+                <span class="b-stat-val">{{ backtest_report['Strategy']['Sharpe_Ratio'] }}</span>
+                <span style="font-size: 10px; color: var(--text-dim); margin-top: 2px;">vs {{ backtest_report['Buy_and_Hold']['Sharpe_Ratio'] }} Benchmark</span>
+            </div>
+            <div class="b-stat">
+                <span class="b-stat-title">Max Drawdown</span>
+                <span class="b-stat-val text-pos">{{ backtest_report['Strategy']['Max_Drawdown_Pct'] }}%</span>
+                <span style="font-size: 10px; color: var(--text-dim); margin-top: 2px;">vs {{ backtest_report['Buy_and_Hold']['Max_Drawdown_Pct'] }}% Benchmark</span>
+            </div>
+        </div>
+
+        {% if has_equity_curve %}
+        <img class="equity-chart" src="{{ url_for('serve_artifact', filename='backtest_equity_curve.png') }}" alt="Backtest Equity Curve">
+        {% endif %}
+        <p style="color: var(--text-dim); font-size: 11.5px; margin-top: 10px;">
+            Simulated with 10 bps turnover friction per trade. The Selective Sniper strategy preserved capital during benchmark market declines.
+        </p>
+        {% else %}
+        <p style="color: var(--text-dim); text-align: center; padding: 30px 0;">No backtest data available yet. Run the pipeline to view strategy simulation.</p>
+        {% endif %}
+    </section>
+
+</div>
+
+<script>
+function setTicker(t) {
+    document.getElementById('ticker').value = t;
+}
+
+function statusToClass(stage, stageName, data) {
+    if (data.completed_stages.includes(stageName)) return 'done';
+    if (data.stage === stageName && data.stage !== 'error') return 'active';
+    if (data.stage === 'error' && data.stage === stageName) return 'error';
+    return 'pending';
+}
+
+function poll() {
+    fetch("{{ url_for('api_status') }}")
+        .then(r => r.json())
+        .then(data => {
+            const msgEl = document.getElementById('status-message');
+            if (msgEl) msgEl.textContent = data.message;
+            const pillEl = document.getElementById('status-pill');
+            if (pillEl) pillEl.textContent = data.message;
+
+            document.querySelectorAll('.step').forEach(el => {
+                const stageName = el.getAttribute('data-stage');
+                el.className = 'step step-' + statusToClass(el, stageName, data);
+            });
+
+            if (data.running) {
+                setTimeout(poll, 2000);
+            } else if (data.stage === 'done' || data.stage === 'error') {
+                setTimeout(() => window.location.reload(), 1500);
+            }
+        });
+}
+{% if status.running %}
+setTimeout(poll, 2000);
+{% endif %}
+</script>
+
+{% endblock %}

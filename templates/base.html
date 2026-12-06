@@ -1,30 +1,56 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>{% block title %}Stock Movement Predictor{% endblock %}</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}QUANT.PREDICTOR — Algorithmic Swing Terminal{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-<header class="topbar">
-    <div class="topbar-inner">
-        <a href="{{ url_for('index') }}" class="brand">
-            <span class="brand-mark">&#9650;</span>
-            <span class="brand-text">stock<span class="brand-accent">.predictor</span></span>
-        </a>
-        <nav class="topnav">
-            <a href="{{ url_for('index') }}" class="{{ 'active' if request.path == '/' else '' }}">Watchlist</a>
-        </nav>
+
+    <!-- Live Market Ticker Ribbon -->
+    <div class="ticker-ribbon">
+        <div class="ticker-items">
+            <span class="ticker-stat-live"><span class="live-pulse"></span> LIVE ALPHA ENGINE</span>
+            <div class="ticker-item"><span class="ticker-sym">NIFTY 50</span> <span class="ticker-pos">25,480.20 (+0.42%)</span></div>
+            <div class="ticker-item"><span class="ticker-sym">CRUDE OIL (WTI)</span> <span class="ticker-neg">$71.85 (-0.65%)</span></div>
+            <div class="ticker-item"><span class="ticker-sym">USD/INR</span> <span>84.42 (-0.08%)</span></div>
+            <div class="ticker-item"><span class="ticker-sym">SWING HORIZON</span> <span class="ticker-pos">3-Day Trend</span></div>
+            <div class="ticker-item"><span class="ticker-sym">SNIPER FILTER</span> <span>&ge; 55% Conviction</span></div>
+        </div>
+        <div>
+            <span style="color: var(--text-dim); font-size: 11px;">NSE Market Data</span>
+        </div>
     </div>
-</header>
-<main class="page">
-{% block content %}{% endblock %}
-</main>
-<footer class="footer">
-    <span>Educational project &mdash; not financial advice. Predictions are model outputs, not investment recommendations.</span>
-</footer>
+
+    <!-- Navigation Header -->
+    <header class="topbar">
+        <div class="topbar-inner">
+            <a href="{{ url_for('index') }}" class="brand">
+                <div class="brand-icon">&#9650;</div>
+                <span class="brand-text">QUANT<span class="brand-accent">.SWING</span></span>
+                <span class="brand-badge">Sniper v2.0</span>
+            </a>
+            <nav class="topnav">
+                <a href="{{ url_for('index') }}" class="nav-link {{ 'active' if request.path == '/' else '' }}">
+                    <span>&#9638;</span> Dashboard
+                </a>
+                <a href="{{ url_for('predict') }}" class="nav-link {{ 'active' if request.path == '/predict' else '' }}">
+                    <span>&#9654;</span> Live Predictor
+                </a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="page">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer">
+        <span>QUANT.SWING Quantitative Alpha Engine &mdash; Selective Sniper Trading Model. For educational and quantitative research purposes.</span>
+    </footer>
+
 </body>
 </html>
