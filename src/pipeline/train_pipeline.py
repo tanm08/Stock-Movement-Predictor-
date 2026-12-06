@@ -1,4 +1,11 @@
+import os
 import sys
+from datetime import datetime
+
+# Add project root to sys.path
+PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if PROJECT_DIR not in sys.path:
+    sys.path.insert(0, PROJECT_DIR)
 
 from src.exception import CustomException
 from src.logger import logging
@@ -10,48 +17,45 @@ from src.components.backtester import Backtester
 
 
 class TrainPipeline:
-    """
-    Orchestration layer: components ko khud kuch nahi pata dusre
-    components ke baare mein — sirf train_pipeline unhe sahi order
-    mein call karta hai aur ek stage ka output dusre stage ko deta hai.
-
-    Ye separation important hai: agar kal tu data source yfinance se
-    kisi API mein badalna chahe, sirf DataIngestion change hoga —
-    train_pipeline aur baaki components untouched rahenge.
-    """
-
-    def __init__(self, ticker="RELIANCE.NS", start_date="2015-01-01", end_date="2025-01-01"):
+    def __init__(
+        self,
+        ticker="RELIANCE.NS",
+        start_date="2015-01-01",
+        end_date=None,
+        swing_horizon=3,
+        confidence_threshold=0.55,
+    ):
         self.ticker = ticker
         self.start_date = start_date
-        self.end_date = end_date
+        self.end_date = end_date or datetime.now().strftime("%Y-%m-%d")
+        self.swing_horizon = swing_horizon
+        self.confidence_threshold = confidence_threshold
 
     def run(self):
         try:
-            logging.info(">>>>>> TRAINING PIPELINE STARTED <<<<<<")
+            logging.info(">>>>>> QUANTITATIVE SNIPER TRAINING PIPELINE STARTED <<<<<<")
 
-            # Stage 1: Ingestion
-            ingestion = DataIngestion(ticker=self.ticker)
+            # Stage 1: Multi-Asset Ingestion
+            ingestion = DataIngestion()
             train_path, test_path = ingestion.initiate_data_ingestion(
                 ticker=self.ticker,
                 start_date=self.start_date,
                 end_date=self.end_date,
             )
 
-            # Stage 2: Transformation
-            transformation = DataTransformation(ticker=self.ticker)
+            # Stage 2: 3-Day Swing & Noise-Filtered Transformation
+            transformation = DataTransformation(swing_horizon=self.swing_horizon)
             processed_path = transformation.initiate_data_transformation(train_path, test_path)
 
-            # Stage 3: Model Training
-            trainer = ModelTrainer(ticker=self.ticker)
+            # Stage 3: Model Training with Sniper Evaluation
+            trainer = ModelTrainer(confidence_threshold=self.confidence_threshold)
             best_model_name, best_score, report = trainer.initiate_model_trainer(processed_path)
 
-            # Stage 4: Backtesting
-            # Runs the saved best model's signals through a realistic
-            # long-only simulation vs a buy-and-hold baseline.
-            backtester = Backtester(ticker=self.ticker)
+            # Stage 4: Sniper Backtesting
+            backtester = Backtester(confidence_threshold=self.confidence_threshold)
             backtest_report = backtester.run_backtest(processed_path)
 
-            logging.info(">>>>>> TRAINING PIPELINE COMPLETED <<<<<<")
+            logging.info(">>>>>> QUANTITATIVE SNIPER TRAINING PIPELINE COMPLETED <<<<<<")
 
             return best_model_name, best_score, report, backtest_report
 
@@ -61,19 +65,7 @@ class TrainPipeline:
 
 if __name__ == "__main__":
     pipeline = TrainPipeline()
-    best_model_name, best_score, report, backtest_report = pipeline.run()
-
-    print("\n" + "=" * 60)
-    print("BEST MODEL :", best_model_name)
-    print("ROC-AUC    :", best_score)
-    print("=" * 60)
-    for model_name, metrics in report.items():
-        print(f"\n{model_name}")
-        for metric, value in metrics.items():
-            print(f"{metric:<12}: {value}")
-
-    print("\n" + "=" * 60)
-    print("BACKTEST RESULTS (Test Period)")
-    print("=" * 60)
+    best_name, best_score, rep, b_rep = pipeline.run()
+    print("BEST MODEL :", best_name, "| SNIPER SCORE:", best_score)
     import json
-    print(json.dumps(backtest_report, indent=4))
+    print(json.dumps(b_rep, indent=4))

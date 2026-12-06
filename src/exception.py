@@ -9,14 +9,19 @@ def error_message_detail(error, error_detail: sys):
     jahan error aaya — normal Python traceback se zyada readable.
     """
 
-    _, _, exc_tb = error_detail.exc_info()
+    exc_type, exc_val, exc_tb = error_detail.exc_info()
 
-    file_name = exc_tb.tb_frame.f_code.co_filename
+    if exc_tb is not None:
+        file_name = exc_tb.tb_frame.f_code.co_filename
+        line_no = exc_tb.tb_lineno
+    else:
+        file_name = "Unknown"
+        line_no = "Unknown"
 
     error_message = (
         "Error occurred in python script name [{0}] "
         "line number [{1}] error message [{2}]".format(
-            file_name, exc_tb.tb_lineno, str(error)
+            file_name, line_no, str(error)
         )
     )
 

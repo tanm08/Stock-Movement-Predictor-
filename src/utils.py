@@ -1,7 +1,8 @@
 import os
 import sys
 import pickle
-import re
+import pandas as pd
+import numpy as np
 
 from sklearn.metrics import (
     accuracy_score,
@@ -20,21 +21,6 @@ from src.logger import logging
 # Tree based models don't (they split on raw thresholds),
 # so we keep their input untouched.
 SCALE_SENSITIVE_MODELS = {"Logistic Regression", "KNN", "SVM"}
-
-
-def sanitize_ticker(ticker: str) -> str:
-    """
-    Ticker symbols like 'RELIANCE.NS' or 'BRK-B' contain characters
-    that are awkward/unsafe as folder names on some systems. This
-    converts them to a safe folder-name form, e.g. 'RELIANCE.NS' ->
-    'RELIANCE_NS'. Used to give every tracked stock its own isolated
-    artifacts directory: artifacts/<safe_ticker>/...
-    """
-    return re.sub(r"[^A-Za-z0-9_-]", "_", ticker.upper())
-
-
-def get_ticker_artifacts_dir(ticker: str) -> str:
-    return os.path.join("artifacts", sanitize_ticker(ticker))
 
 
 def save_object(file_path, obj):
@@ -80,8 +66,13 @@ def evaluate_models(X_train, y_train, X_test, y_test, models):
         trained_models = {}
 
         scaler = StandardScaler()
-        X_train_scaled = scaler.fit_transform(X_train)
-        X_test_scaled = scaler.transform(X_test)
+        
+        # Replace any infs that might arise from zero volumes or division
+        X_train_clean = pd.DataFrame(X_train).replace([float("inf"), float("-inf")], 0).fillna(0)
+        X_test_clean = pd.DataFrame(X_test).replace([float("inf"), float("-inf")], 0).fillna(0)
+
+        X_train_scaled = scaler.fit_transform(X_train_clean)
+        X_test_scaled = scaler.transform(X_test_clean)
 
         logging.info("Model Evaluation Started")
 
@@ -89,8 +80,8 @@ def evaluate_models(X_train, y_train, X_test, y_test, models):
             logging.info(f"Training {model_name}")
 
             use_scaled = model_name in SCALE_SENSITIVE_MODELS
-            train_X = X_train_scaled if use_scaled else X_train
-            test_X = X_test_scaled if use_scaled else X_test
+            train_X = X_train_scaled if use_scaled else X_train_clean
+            test_X = X_test_scaled if use_scaled else X_test_clean
 
             model.fit(train_X, y_train)
             trained_models[model_name] = model
